@@ -50,6 +50,43 @@ import { CurltapPanel } from "curltap/react";
 
 Run `next dev` and click the **curltap** button at the bottom right.
 
+## Get the cURL for a server-side (SSR) call
+
+These calls never appear in the browser's Network tab. With curltap set up, the page needs no extra code:
+
+```tsx
+// app/posts/page.tsx
+export default async function Page() {
+  const res = await fetch("https://jsonplaceholder.typicode.com/posts?_limit=5", {
+    cache: "no-store",
+    headers: { accept: "application/json" },
+  });
+  const posts: { id: number; title: string }[] = await res.json();
+  return <ul>{posts.map((p) => <li key={p.id}>{p.title}</li>)}</ul>;
+}
+```
+
+Open the page, then the panel. Under **GET /posts**, click the `server` row and press **Copy as cURL**:
+
+```bash
+curl 'https://jsonplaceholder.typicode.com/posts?_limit=5' \
+  -H 'accept: application/json'
+```
+
+## What gets captured
+
+| Call made from | Captured | Shown under |
+| --- | --- | --- |
+| Client component (`fetch`, axios, XHR) | Yes | Its own row |
+| Server component | Yes | The page, or the `<Link>` navigation that loaded it |
+| Route handler | Yes | The browser request that called it |
+| Server action | Yes | The action's `POST` |
+| Edge runtime | No | |
+| Database drivers, gRPC/HTTP2, WebSocket messages | No | |
+| Libraries using the `undici` package directly | No | |
+
+Requests that reach your API from outside the browser, such as Postman or webhooks, don't get their own row. The calls your route makes while handling them do.
+
 ## Show it to some users only
 
 Outside development, curltap stays off until you pass `allow`. Return a stable user id to allow someone, or a falsy value to deny them.
@@ -95,7 +132,38 @@ registerCurltap({
 | `defaultOpen` | `false` | Start with the panel open. |
 | `redact` | `{}` | Same as above, for browser requests. |
 
-You can also use `toCurl(log)` from `curltap` on its own.
+## Use the cURL builder on its own
+
+```ts
+import { curlWarnings, toCurl } from "curltap";
+
+const request = {
+  method: "POST",
+  url: "https://api.example.com/orders",
+  requestHeaders: [["content-type", "application/json"]] as [string, string][],
+  requestBody: { kind: "text" as const, text: '{"item":"book"}' },
+};
+
+toCurl(request); // shell-safe command
+curlWarnings(request); // reasons it may not replay exactly, e.g. a truncated body
+```
+
+## How it works
+
+- **Server:** `registerCurltap()` wraps `fetch` and Node's `http`/`https` once at startup. Each incoming request gets an `AsyncLocalStorage` context, so every outgoing call knows which request caused it.
+- **Linking:** same-origin browser requests carry an `x-curltap-id` header, which the server attaches to the calls it makes.
+- **Panel:** server logs stream from the route to the panel over server-sent events. The panel lives in a shadow DOM, so its styles and yours don't affect each other.
+- **Safety:** if curltap fails to record a request, your request still goes through.
+
+## Troubleshooting
+
+**"No server logs: /api/curltap is not responding".** Check that the route file exists, and that `instrumentation.ts` is next to your `app` folder (inside `src/` if you use it). Restart `next dev` after adding it. If you use `basePath`, pass `endpoint="/your-base/api/curltap"`.
+
+**A server call is missing.** The response probably came from Next's cache, or the page was rendered at build time. Use `cache: "no-store"` to force a request.
+
+**The cURL returns 401.** Secrets are replaced with `REDACTED`. Fill them in, or use `registerCurltap({ redact: false })` in development.
+
+**Nothing shows in production.** You need both `allow` on the server and `<CurltapPanel enabled />`.
 
 ## Limits
 

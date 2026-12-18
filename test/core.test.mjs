@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import http from "node:http";
+import { after, before, test } from "node:test";
+import { promisify } from "node:util";
+import { createRedactor, curlWarnings, toCurl } from "../dist/index.js";
+import { buildTimeline } from "../dist/timeline.js";
+
+let server, base;
+before(async () => {
+  server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    res.end(JSON.stringify({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() }));
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => server.close());
+
+const replay = async (log) => {
+  const { stdout } = await promisify(execFile)("sh", ["-c", toCurl(log) + " -s"]);
+  return JSON.parse(stdout);
+};
+
+test("cURL replays tricky bodies, headers and URLs exactly", async () => {
+  const text = `@{"a":"it's $HOME \`id\` \\\\ \\n"}\nline 2 !! "q"`;
+  const got = await replay({
+    method: "POST", url: `${base}/x?ids[]=1&r={a,b}&s=it's`,
+    requestHeaders: [["content-type", "application/json"], ["x-quote", `a'b"c`], ["x-empty", ""], ["content-length", "3"]],
+    requestBody: { kind: "text", text },
+  });
+  assert.equal(got.method, "POST");
+  assert.equal(got.url, "/x?ids[]=1&r={a,b}&s=it's");
+  assert.equal(got.body, text);
+  assert.equal(got.headers["x-quote"], `a'b"c`);
+  assert.equal(got.headers["x-empty"], "");
+});
+
+test("cURL keeps unusual methods and does not invent a content type", async () => {
+  const got = await replay({ method: "DELETE", url: base, requestHeaders: [], requestBody: { kind: "text", text: "x" } });
+  assert.equal(got.method, "DELETE");
+  assert.equal(got.headers["content-type"], undefined);
+});
+
+test("cURL sends form data, treating @ and < as text", async () => {
+  const got = await replay({ method: "POST", url: base, requestHeaders: [["content-type", "multipart/form-data; boundary=old"]], requestBody: { kind: "form", fields: [{ name: "h", value: "@swap" }, { name: "l", value: "<x;type=y" }] } });
+  assert.match(got.headers["content-type"], /^multipart\/form-data; boundary=(?!old)/);
+  assert.match(got.body, /name="h"\r\n\r\n@swap/);
+  assert.match(got.body, /<x;type=y/);
+});
+
+const log = (over) => ({ id: "1", source: "server", via: "fetch", method: "GET", url: "https://a.test/", requestHeaders: [], startedAt: 0, state: "done", ...over });
+
+test("redacts secrets in headers, URLs and bodies", () => {
+  const redact = createRedactor({ keys: ["ssn"] });
+  const out = redact(log({
+    url: "https://u:pw1@a.test/p?page=2&api_key=sk1&q=a+b#x",
+    requestHeaders: [["Authorization", "Bearer sk2"], ["x-api-key", "sk3"], ["accept", "*/*"], ["content-type", "application/json"]],
+    requestBody: { kind: "text", text: '{"user":{"password":"sk4","name":"n"},"ssn":12345,"max_tokens":5}' },
+    responseHeaders: [["set-cookie", "s=sk5"], ["content-type", "application/json"]],
+    responseBody: { kind: "text", text: '{"access_token":"sk6","items":[{"refreshToken":"sk7","x":"trunc', truncated: true },
+  }));
+  const s = JSON.stringify(out);
+  assert.doesNotMatch(s, /sk\d|pw1|12345/);
+  assert.equal(out.url, "https://REDACTED@a.test/p?page=2&api_key=REDACTED&q=a+b#x");
+  assert.match(out.requestBody.text, /"max_tokens":5/);
+  assert.ok(curlWarnings(out).some((w) => /redacted/i.test(w)));
+});
+
+test("redacts form bodies, raw multipart and secrets cut off by truncation", () => {
+  const redact = createRedactor();
+  const body = (text, type) => redact(log({ requestHeaders: [["content-type", type]], requestBody: { kind: "text", text } })).requestBody.text;
+  assert.equal(body("a=1&client_secret=zz&b=%20", "application/x-www-form-urlencoded"), "a=1&client_secret=REDACTED&b=%20");
+  assert.doesNotMatch(body('--b\r\nContent-Disposition: form-data; name="password"\r\n\r\nzz\r\n--b--', "multipart/form-data; boundary=b"), /zz/);
+  assert.doesNotMatch(body('{"a":1,"token":"zzz', "application/json"), /zzz/);
+});
+
+test("leaves clean bodies byte-for-byte unchanged", () => {
+  const text = '{ "big": 12345678901234567890,  "a": 1 }';
+  assert.equal(createRedactor()(log({ requestBody: { kind: "text", text } })).requestBody.text, text);
+});
+
+test("timeline nests server calls and groups the rest by page", () => {
+  const groups = buildTimeline(
+    [log({ id: "b", source: "browser", startedAt: 5 })],
+    [log({ id: "s1", parentId: "b" }), log({ id: "s2", incoming: { id: "i", method: "GET", path: "/p" }, startedAt: 1 }), log({ id: "s3", incoming: { id: "i", method: "GET", path: "/p" } }), log({ id: "s4", startedAt: 9 })],
+  );
+  assert.deepEqual(groups.map((g) => [g.parent?.id ?? g.title, g.children.map((c) => c.id)]), [["Outside a request", ["s4"]], ["b", ["s1"]], ["GET /p", ["s2", "s3"]]]);
+});

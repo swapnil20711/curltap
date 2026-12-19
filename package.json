@@ -1,6 +1,6 @@
 {
   "name": "curltap",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Network logger for Next.js: every browser and server request in one panel, linked together, with Copy as cURL. Works with fetch, axios and XHR.",
   "keywords": [
     "nextjs",

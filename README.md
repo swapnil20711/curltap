@@ -14,6 +14,8 @@ browser GET  /api/orders                200  87ms
 - Off in production unless you choose who can see it.
 - No runtime dependencies.
 
+If curltap saves you time, please [star it on GitHub](https://github.com/swapnil20711/curltap). Found a bug or want a feature? [Open an issue](https://github.com/swapnil20711/curltap/issues).
+
 ## Setup
 
 Needs Next.js 15 or later (App Router) and Node 20 or later.

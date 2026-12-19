@@ -15,6 +15,12 @@
     "server-components"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/swapnil20711/curltap.git"
+  },
+  "homepage": "https://github.com/swapnil20711/curltap#readme",
+  "bugs": "https://github.com/swapnil20711/curltap/issues",
   "type": "module",
   "sideEffects": [
     "./dist/react.js"

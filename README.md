@@ -106,7 +106,7 @@ registerCurltap({
 
 - For everyone else the log route returns 404, nothing is recorded, and the panel code is not downloaded.
 - Each user sees only the server calls made while handling their own requests.
-- Secrets are always redacted.
+- Secrets are redacted unless you pass `redact: false`. That applies in production too, so everyone `allow` accepts would see real tokens and cookies.
 - **Verify a signed session.** Don't trust a plain cookie or header: anyone can set those.
 - `allow` runs once per incoming request that makes an outgoing call, so keep it fast. `next/headers` is not available in it; use the `cookies` and `headers` it receives.
 - Response bodies can still hold personal data that redaction does not recognise.
@@ -119,7 +119,7 @@ registerCurltap({
 | --- | --- | --- |
 | `allow` | none | Who can use curltap. Required outside development. |
 | `limit` | `200` | Logs kept in memory, per user when `allow` is set. |
-| `redact` | `{}` | `{ headers: [], keys: [] }` adds names to redact. `false` reveals secrets (development only). |
+| `redact` | `{}` | `{ headers: [], keys: [] }` adds names to redact. `false` reveals secrets, in every environment. |
 | `ignore` | `[]` | Strings or patterns of URLs to skip. |
 | `enabled` | `true` | `false` turns it off. |
 
@@ -161,7 +161,7 @@ curlWarnings(request); // reasons it may not replay exactly, e.g. a truncated bo
 
 **A server call is missing.** The response probably came from Next's cache, or the page was rendered at build time. Use `cache: "no-store"` to force a request.
 
-**The cURL returns 401.** Secrets are replaced with `REDACTED`. Fill them in, or use `registerCurltap({ redact: false })` in development.
+**The cURL returns 401.** Secrets are replaced with `REDACTED`. Fill them in, or turn redaction off with `registerCurltap({ redact: false })` for server requests and `<CurltapPanel redact={false} />` for browser requests.
 
 **Nothing shows in production.** You need both `allow` on the server and `<CurltapPanel enabled />`.
 
@@ -173,7 +173,7 @@ curlWarnings(request); // reasons it may not replay exactly, e.g. a truncated bo
 - Cross-origin browser requests are logged but not linked, since an extra header would trigger CORS preflights.
 - Browser cURLs can't include `HttpOnly` cookies or headers the browser adds itself.
 - Bodies are cut at 64 KB. Binary data and live streams are skipped.
-- In development, anyone who can reach your dev server can read the (redacted) logs.
+- In development, anyone who can reach your dev server can read the logs, including secrets if you pass `redact: false`.
 
 ## License
 

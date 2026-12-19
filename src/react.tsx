@@ -12,7 +12,7 @@ export interface CurltapPanelProps {
    */
   enabled?: boolean;
   defaultOpen?: boolean;
-  /** Extra names to redact in browser logs. `false` only works in development. */
+  /** Extra names to redact in browser logs. `false` reveals secrets, in every environment. */
   redact?: RedactOptions | false;
 }
 

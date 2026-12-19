@@ -22,7 +22,7 @@ export interface CurltapServerOptions {
   allow?: Allow;
   /** Logs kept in memory (per user when `allow` is set). Default 200. */
   limit?: number;
-  /** Extra names to redact. `false` reveals secrets, and only works in development. */
+  /** Extra names to redact. `false` reveals secrets to everyone `allow` accepts, in every environment. */
   redact?: RedactOptions | false;
   /** Don't record URLs that contain one of these strings or match one of these patterns. */
   ignore?: (string | RegExp)[];
@@ -46,7 +46,7 @@ export function registerCurltap(options: CurltapServerOptions = {}): void {
   setState({
     store,
     context: previous?.context ?? new AsyncLocalStorage<Context>(),
-    redact: createRedactor(dev ? options.redact : options.redact || {}),
+    redact: createRedactor(options.redact),
     allow: options.allow,
     ignored: (url) => ignore.some((p) => (typeof p === "string" ? url.includes(p) : url.search(p) >= 0)),
   });

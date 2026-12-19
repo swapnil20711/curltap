@@ -118,7 +118,6 @@ test("route streams logs, clears them, and rejects cross-site requests", async (
 test("allow: production users see only their own redacted requests", async () => {
   process.env.NODE_ENV = "production";
   registerCurltap({
-    redact: false, // must be ignored in production
     allow: async ({ cookies }) => { await fetch(`${up}/session`); return cookies.user === "boom" ? Promise.reject(new Error()) : cookies.user !== "customer" && cookies.user; },
   });
   handler = async (req) => { await fetch(`${up}/for/${req.headers.cookie ?? "none"}`, { headers: { authorization: "topsecret" } }); return "ok"; };
@@ -136,5 +135,17 @@ test("allow: production users see only their own redacted requests", async () =>
   for (const c of ["user=customer", "user=boom", undefined]) assert.equal((await get(c)).status, 404);
   assert.equal((await get("user=qa1", "?probe")).status, 204);
   assert.equal((await logs("dev")).length, 0);
+  process.env.NODE_ENV = "development";
+});
+
+test("redact: false is honoured in production", async () => {
+  process.env.NODE_ENV = "production";
+  registerCurltap({ redact: false, allow: ({ cookies }) => cookies.user });
+  handler = async () => { await fetch(`${up}/raw`, { headers: { authorization: "topsecret" } }); return "ok"; };
+  await nativeFetch(appUrl, { headers: { cookie: "user=raw1" } });
+  await sleep(60);
+  const { logs } = await readInit(await GET(new Request("http://x.test/", { headers: { cookie: "user=raw1" } })));
+  assert.equal(logs.length, 1);
+  assert.match(JSON.stringify(logs), /topsecret/);
   process.env.NODE_ENV = "development";
 });

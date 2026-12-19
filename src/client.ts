@@ -57,7 +57,7 @@ const begin: Begin = (start) => {
 };
 
 export function setBrowserRedaction(options: RedactOptions | false | undefined) {
-  getState().redact = createRedactor(process.env.NODE_ENV === "development" ? options : options || {});
+  getState().redact = createRedactor(options);
 }
 
 /** The unpatched fetch, for curltap's own calls. */

@@ -104,8 +104,24 @@ function patchFetch() {
   });
 }
 
+function contextFor(req: http.IncomingMessage): Context {
+  const link = req.headers[LINK_HEADER];
+  return {
+    id: newId(),
+    method: req.method ?? "GET",
+    path: req.url ?? "/",
+    parentId: typeof link === "string" && /^[\w-]{1,64}$/.test(link) ? link : undefined,
+    headers: () => {
+      const h = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !k.startsWith(":")) h.set(k, Array.isArray(v) ? v.join(", ") : v);
+      return h;
+    },
+  };
+}
+
 /** Give every request the app handles a context, so outgoing calls can be linked to it. */
 function patchIncoming() {
+  const seen = new WeakSet<http.IncomingMessage>();
   for (const proto of [http.Server.prototype, https.Server.prototype]) {
     const emit = proto.emit;
     proto.emit = function (this: http.Server, event: string | symbol, ...args: unknown[]) {
@@ -115,23 +131,31 @@ function patchIncoming() {
       let ctx: Context;
       try {
         const req = args[0] as http.IncomingMessage;
-        const link = req.headers[LINK_HEADER];
-        ctx = {
-          id: newId(),
-          method: req.method ?? "GET",
-          path: req.url ?? "/",
-          parentId: typeof link === "string" && /^[\w-]{1,64}$/.test(link) ? link : undefined,
-          headers: () => {
-            const h = new Headers();
-            for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !k.startsWith(":")) h.set(k, Array.isArray(v) ? v.join(", ") : v);
-            return h;
-          },
-        };
+        seen.add(req);
+        ctx = contextFor(req);
       } catch {
         return run();
       }
       return state.context.run(ctx, run);
     } as typeof proto.emit;
+  }
+
+  // Next accepts requests before register() has run, so the first ones never went
+  // through the patch above. Next listens for "close" on each response before it
+  // renders, in the request's own async context, so pick those requests up there.
+  const proto = http.ServerResponse.prototype;
+  for (const name of ["on", "once"] as const) {
+    const original = proto[name] as (...args: unknown[]) => unknown;
+    (proto as unknown as Record<string, unknown>)[name] = function (this: http.ServerResponse, ...args: unknown[]) {
+      try {
+        const state = getState();
+        if (args[0] === "close" && state && this.req && !seen.has(this.req) && !state.context.getStore()) {
+          seen.add(this.req);
+          state.context.enterWith(contextFor(this.req));
+        }
+      } catch {}
+      return Reflect.apply(original, this, args);
+    };
   }
 }
 

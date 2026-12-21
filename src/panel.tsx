@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { browserLogs, untappedFetch } from "./client.js";
 import { curlWarnings, toCurl } from "./curl.js";
-import { buildTimeline } from "./timeline.js";
+import { buildTimeline, filterTimeline } from "./timeline.js";
 import type { CapturedBody, CurltapLog, HeaderList } from "./types.js";
 
 const CSS = `
@@ -29,6 +29,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #6ea8fe;outline-offse
 .url{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:10px;padding:0 5px;border-radius:3px;background:#26384f;color:#9ecbff}
 .tag.server{background:#3b2d52;color:#d3b5ff}
+.tag.note{background:#2c2c2f;color:#a0a0a6}
 .ok{color:#7ed491}.bad{color:#ff8f87}.dim{color:#a0a0a6}
 .empty{padding:28px;text-align:center;color:#a0a0a6}
 h4{margin:14px 0 4px;font-size:11px;color:#a0a0a6;font-weight:600}
@@ -53,7 +54,7 @@ function useShadowRoot() {
   return root;
 }
 
-type Connection = "connecting" | "live" | "failed";
+type Connection = "connecting" | "slow" | "live" | "failed";
 type Message = { type: "init"; logs: CurltapLog[] } | { type: "log"; log: CurltapLog } | { type: "clear" };
 
 function useServerLogs(endpoint: string) {
@@ -61,12 +62,16 @@ function useServerLogs(endpoint: string) {
   const [connection, setConnection] = useState<Connection>("connecting");
   useEffect(() => {
     let source: EventSource | undefined;
+    let slow: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
       // Browsers allow about 6 HTTP/1.1 connections per host across all tabs.
-      if (document.hidden) { source?.close(); source = undefined; return; }
+      if (document.hidden) { clearTimeout(slow); source?.close(); source = undefined; return; }
       if (source) return;
       const es = (source = new EventSource(endpoint));
-      es.onopen = () => setConnection("live");
+      // Browsers allow ~6 connections per host: with many tabs open this one can wait forever.
+      setConnection((c) => (c === "slow" ? "connecting" : c));
+      slow = setTimeout(() => setConnection((c) => (c === "connecting" ? "slow" : c)), 5000);
+      es.onopen = () => { clearTimeout(slow); setConnection("live"); };
       es.onerror = () => setConnection(es.readyState === EventSource.CLOSED ? "failed" : "connecting");
       es.onmessage = (e) => {
         const msg = JSON.parse(e.data) as Message;
@@ -77,7 +82,7 @@ function useServerLogs(endpoint: string) {
     };
     sync();
     document.addEventListener("visibilitychange", sync);
-    return () => { document.removeEventListener("visibilitychange", sync); source?.close(); };
+    return () => { document.removeEventListener("visibilitychange", sync); clearTimeout(slow); source?.close(); };
   }, [endpoint]);
   return { logs, connection };
 }
@@ -128,6 +133,9 @@ function Detail({ log }: { log: CurltapLog }) {
   );
 }
 
+const isPrefetch = (log: CurltapLog) =>
+  log.source === "browser" && log.requestHeaders.some(([k, v]) => k.toLowerCase() === "next-router-prefetch" && v === "1");
+
 const shortUrl = (url: string) => {
   const u = new URL(url);
   return u.origin === location.origin ? u.pathname + u.search : u.host + u.pathname + u.search;
@@ -138,6 +146,8 @@ function Row({ log, child, selected, onSelect }: { log: CurltapLog; child?: bool
   return (
     <button className={`row${child ? " child" : ""}${selected ? " on" : ""}`} title={log.url} onClick={() => onSelect(log.id)}>
       <span className={`tag ${log.source}`}>{log.source}</span>
+      {log.cached && <span className="tag note" title="Answered by Next's cache: no request was sent">cached</span>}
+      {isPrefetch(log) && <span className="tag note" title="A <Link> prefetch, not a page visit">prefetch</span>}
       <span>{log.method}</span>
       <span className="url">{shortUrl(log.url)}</span>
       <span className={log.state === "pending" ? "dim" : bad ? "bad" : "ok"}>{log.state === "pending" ? "…" : log.status ?? "ERR"}</span>
@@ -156,11 +166,7 @@ export default function Panel({ endpoint, defaultOpen = false }: { endpoint: str
   const [selectedId, setSelectedId] = useState<string>();
 
   const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const match = (l: CurltapLog) => (source === "all" || l.source === source) && `${l.method} ${l.url} ${l.status ?? ""}`.toLowerCase().includes(q);
-    return buildTimeline(browser, server)
-      .map((g) => ({ ...g, showParent: !!g.parent && match(g.parent), children: g.children.filter(match) }))
-      .filter((g) => g.showParent || g.children.length);
+    return filterTimeline(buildTimeline(browser, server), source, query);
   }, [browser, server, source, query]);
 
   if (!root) return null;
@@ -187,6 +193,7 @@ export default function Panel({ endpoint, defaultOpen = false }: { endpoint: str
             <button onClick={clear}>Clear</button>
             <button aria-label="Close panel" onClick={() => setOpen(false)}>✕</button>
           </div>
+          {connection === "slow" && <div className="warn">Still connecting to {endpoint}, so server calls can't show yet. Too many open tabs of this site can cause this: close some and reload.</div>}
           {connection === "failed" && <div className="warn">No server logs: {endpoint} is not responding. Check the route file and registerCurltap().</div>}
           <div className="main">
             <div className="list">

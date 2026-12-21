@@ -89,10 +89,50 @@ const begin: Begin = (start) => {
   };
 };
 
+/** Set while Next's fetch runs, to tell whether it really sent a request. */
+const sent = new AsyncLocalStorage<{ sent: boolean }>();
+
+/** Records the call only if it never reached the network: Next answered it from its cache. */
+const beginCached: Begin = (start) => {
+  const probe = sent.getStore();
+  if (!probe) return;
+  let rec: ReturnType<Begin>;
+  return {
+    active: () => !probe.sent,
+    update(patch) {
+      if (probe.sent) return;
+      rec ??= begin(start);
+      rec?.update({ ...patch, cached: true });
+    },
+  };
+};
+
+/** Wrap the fetch Next installs, so calls it answers itself are logged too. */
+function watchCache(next: typeof fetch): typeof fetch {
+  const logged = tapFetch(next, beginCached);
+  const wrapped = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+    // Another wrapper (e.g. Sentry) around Next's fetch: the innermost one decides.
+    const outer = sent.getStore();
+    if (outer) outer.sent = true;
+    return sent.run({ sent: false }, () => logged(input, init));
+  };
+  // Keep Next's markers (e.g. the "already patched" flag) visible on the wrapper.
+  for (const key of Reflect.ownKeys(next)) {
+    if (key === "length" || key === "name" || key === "prototype") continue;
+    try { Object.defineProperty(wrapped, key, Object.getOwnPropertyDescriptor(next, key)!); } catch {}
+  }
+  return wrapped as typeof fetch;
+}
+
 function patchFetch() {
   const native = globalThis.fetch;
   if (typeof native !== "function") return;
-  const tapped = tapFetch(native, begin);
+  const tapped = tapFetch(native, (start) => {
+    const probe = sent.getStore();
+    if (probe) probe.sent = true;
+    return begin(start);
+  });
+  const wrappers = new WeakMap<typeof fetch, typeof fetch>();
   let current = tapped;
   // Next's dev server puts the native fetch back on hot reload, sometimes in the
   // middle of a request, then wraps it again. Keep ours underneath every time.
@@ -100,7 +140,12 @@ function patchFetch() {
     configurable: true,
     enumerable: true,
     get: () => current,
-    set: (value: typeof fetch) => { current = value === native ? tapped : value; },
+    set: (value: typeof fetch) => {
+      if (value === native || value === tapped || typeof value !== "function") { current = value === native ? tapped : value; return; }
+      let w = wrappers.get(value);
+      if (!w) wrappers.set(value, (w = watchCache(value)));
+      current = w;
+    },
   });
 }
 

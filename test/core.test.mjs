@@ -4,7 +4,7 @@ import http from "node:http";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
 import { createRedactor, curlWarnings, toCurl } from "../dist/index.js";
-import { buildTimeline } from "../dist/timeline.js";
+import { buildTimeline, filterTimeline } from "../dist/timeline.js";
 
 let server, base;
 before(async () => {
@@ -87,4 +87,25 @@ test("timeline nests server calls and groups the rest by page", () => {
     [log({ id: "s1", parentId: "b" }), log({ id: "s2", incoming: { id: "i", method: "GET", path: "/p" }, startedAt: 1 }), log({ id: "s3", incoming: { id: "i", method: "GET", path: "/p" } }), log({ id: "s4", startedAt: 9 })],
   );
   assert.deepEqual(groups.map((g) => [g.parent?.id ?? g.title, g.children.map((c) => c.id)]), [["Outside a request", ["s4"]], ["b", ["s1"]], ["GET /p", ["s2", "s3"]]]);
+});
+
+test("search keeps a matching request's server calls, and a matching call's request", () => {
+  const groups = buildTimeline(
+    [log({ id: "b", source: "browser", url: "https://shop.test/game-card?_rsc=1" }), log({ id: "b2", source: "browser", url: "https://shop.test/other" })],
+    [
+      log({ id: "s1", parentId: "b", url: "https://api.test/inventory/game-card" }),
+      log({ id: "s2", parentId: "b", url: "https://api.test/user/balance" }),
+      log({ id: "s3", parentId: "b2", url: "https://api.test/game-card/reviews", cached: true }),
+      log({ id: "s4", incoming: { id: "i", method: "GET", path: "/game-card" }, url: "https://api.test/user/me" }),
+    ],
+  );
+  const view = (source, q) => filterTimeline(groups, source, q).map((g) => [g.showParent ? g.parent.id : g.title ?? "-", g.children.map((c) => c.id)]);
+  assert.deepEqual(view("all", "game-card").sort(), [["GET /game-card", ["s4"]], ["b", ["s1", "s2"]], ["b2", ["s3"]]].sort());
+  assert.deepEqual(view("server", "game-card").map(([, c]) => c).flat().sort(), ["s1", "s2", "s3", "s4"]);
+  assert.deepEqual(view("all", "cached"), [["b2", ["s3"]]]);
+  assert.deepEqual(view("all", "nothing"), []);
+});
+
+test("cURL warns that a cached call was never sent", () => {
+  assert.match(curlWarnings(log({ cached: true })).join(" "), /cache/);
 });

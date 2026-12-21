@@ -21,6 +21,8 @@ export interface CurltapLog {
   responseHeaders?: HeaderList;
   responseBody?: CapturedBody;
   error?: string;
+  /** Server logs: answered by Next's cache or deduplicated, so no request was sent. */
+  cached?: boolean;
   /** Server logs: id of the browser request that triggered this call. */
   parentId?: string;
   /** Server logs: the request your app was handling when it made this call. */

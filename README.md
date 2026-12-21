@@ -161,7 +161,11 @@ curlWarnings(request); // reasons it may not replay exactly, e.g. a truncated bo
 
 **"No server logs: /api/curltap is not responding".** Check that the route file exists, and that `instrumentation.ts` is next to your `app` folder (inside `src/` if you use it). Restart `next dev` after adding it. If you use `basePath`, pass `endpoint="/your-base/api/curltap"`.
 
-**A server call is missing.** The response probably came from Next's cache, or the page was rendered at build time. Use `cache: "no-store"` to force a request.
+**A server call is marked `cached`.** Next answered it from its cache or reused another identical call, so no request was sent. Use `cache: "no-store"` to force a real request.
+
+**A server call is missing.** Pages rendered at build time make no calls when opened. With several server instances, the call may have been made on another one (see Limits). If the panel says it is still connecting, close some tabs of the site and reload.
+
+**A browser request has no server calls under it.** If it is marked `prefetch`, it is a `<Link>` prefetch, which usually loads no data.
 
 **The cURL returns 401.** Secrets are replaced with `REDACTED`. Fill them in, or turn redaction off with `registerCurltap({ redact: false })` for server requests and `<CurltapPanel redact={false} />` for browser requests.
 
@@ -170,7 +174,7 @@ curlWarnings(request); // reasons it may not replay exactly, e.g. a truncated bo
 ## Limits
 
 - The Edge runtime is not captured.
-- Calls answered by Next's data cache don't appear, because no request is sent.
+- Calls answered by Next's cache show with a `cached` label. Their cURL shows the request that would have been sent.
 - Logs live in memory. With several server instances, the panel only shows calls from the instance it is connected to.
 - Cross-origin browser requests are logged but not linked, since an extra header would trigger CORS preflights.
 - Browser cURLs can't include `HttpOnly` cookies or headers the browser adds itself.

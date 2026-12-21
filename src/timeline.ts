@@ -27,3 +27,20 @@ export function buildTimeline(browser: CurltapLog[], server: CurltapLog[]): Grou
   }
   return [...groups.values()].sort((a, b) => b.startedAt - a.startedAt);
 }
+
+/**
+ * Filter by source and text. A matching request keeps all its server calls,
+ * and a matching server call keeps the request that caused it.
+ */
+export function filterTimeline(groups: Group[], source: "all" | "browser" | "server", query: string) {
+  const q = query.trim().toLowerCase();
+  const bySource = (l: CurltapLog) => source === "all" || l.source === source;
+  const hit = (l: CurltapLog) => `${l.method} ${l.url} ${l.status ?? ""}${l.cached ? " cached" : ""}`.toLowerCase().includes(q);
+  return groups
+    .map((g) => {
+      const head = g.parent ? hit(g.parent) : (g.title ?? "").toLowerCase().includes(q);
+      const children = g.children.filter((c) => bySource(c) && (head || hit(c)));
+      return { ...g, children, showParent: !!g.parent && bySource(g.parent) && (head || children.length > 0) };
+    })
+    .filter((g) => g.showParent || g.children.length);
+}

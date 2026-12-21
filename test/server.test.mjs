@@ -149,3 +149,36 @@ test("redact: false is honoured in production", async () => {
   assert.match(JSON.stringify(logs), /topsecret/);
   process.env.NODE_ENV = "development";
 });
+
+test("logs calls Next answers from its cache, once, even under another wrapper", async () => {
+  const underneath = globalThis.fetch;
+  const marker = Symbol.for("next-patch-like");
+  const nextLike = (inner) => {
+    const cache = new Map();
+    const patched = async (url, init) => {
+      if (!cache.has(url)) cache.set(url, inner(url, init).then((r) => r.text()));
+      return new Response(await cache.get(url), { status: 200, headers: { "content-type": "text/plain" } });
+    };
+    patched[marker] = true;
+    return patched;
+  };
+  try {
+    globalThis.fetch = nextLike(globalThis.fetch);
+    assert.equal(globalThis.fetch[marker], true, "Next's 'already patched' marker stays visible");
+    await Promise.all([fetch(`${up}/c?k=1`), fetch(`${up}/c?k=1`)]); // the second is deduplicated
+    assert.equal(await (await fetch(`${up}/c?k=1`)).text(), "echo:");
+    const first = await logs();
+    assert.deepEqual(first.map((l) => [!!l.cached, l.status]), [[false, 200], [true, 200], [true, 200]]);
+    assert.deepEqual(first[2].responseBody, { kind: "text", text: "echo:" });
+
+    getState().store.clear("dev");
+    const nextFetch = globalThis.fetch;
+    globalThis.fetch = (url, init) => nextFetch(url, init); // e.g. Sentry on top of Next
+    await fetch(`${up}/c?k=1`);
+    await fetch(`${up}/c?k=2`);
+    assert.deepEqual((await logs()).map((l) => [new URL(l.url).search, !!l.cached]), [["?k=1", true], ["?k=2", false]]);
+  } finally {
+    globalThis.fetch = nativeFetch;
+    assert.equal(globalThis.fetch, underneath);
+  }
+});

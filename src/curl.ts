@@ -51,6 +51,7 @@ export function toCurl(log: CurlInput): string {
 /** Reasons the command from toCurl() would not exactly replay the request. */
 export function curlWarnings(log: CurlInput & Partial<CurltapLog>): string[] {
   const out: string[] = [];
+  if (log.cached) out.push("Next answered this from its cache, so no request was sent. The cURL shows the request it would have made.");
   const b = log.requestBody;
   if (b?.kind === "text" && b.truncated) out.push("The request body was truncated.");
   if (b?.kind === "omitted") out.push(`The request body is missing: ${b.reason}.`);

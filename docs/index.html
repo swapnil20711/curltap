@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>curltap docs</title>
-<meta name="claude:search" content="Documentation website for curltap, a Next.js network logger that shows browser and server requests in one panel with Copy as cURL. Covers setup in three files, what gets captured, using the movable panel, production access, options, troubleshooting and limits. A developer docs page with a deep blue header, a demo video and code blocks with copy buttons.">
+<meta name="claude:search" content="Documentation website for curltap, a Next.js network logger that shows browser and server requests in one panel with Copy as cURL. Covers setup in three files, what gets captured, using the movable panel, production access, options, troubleshooting and limits. A developer docs page with a near-black header and green accents, a demo video and code blocks with copy buttons.">
 <meta name="description" content="curltap: every browser and server request your Next.js app makes, in one panel, with Copy as cURL.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
-  --band:#0b1f4b;--band-ink:#ffffff;--band-dim:#b9c4e0;
-  --bg:light-dark(#f3f5fa,#070f26);--panel:light-dark(#ffffff,#0e1a3a);--ink:light-dark(#0b1530,#e8ecf7);
-  --dim:light-dark(#4a5577,#a3aecb);--line:light-dark(#dde2ee,#1f2d55);
-  --accent:#e0115f;--accent-soft:light-dark(#fde7ef,#3a0c22);
-  --code:#0a1433;--code-ink:#e6ebff;--code-dim:#8f9bc4;
-  --browser:light-dark(#1d4ed8,#8fb0ff);--server:light-dark(#7c2fd1,#c9a5ff)}
+  --band:radial-gradient(900px 420px at 88% -12%,#10b98133,transparent 70%),radial-gradient(700px 380px at -5% 110%,#38bdf81f,transparent 70%),#0b0f14;
+  --band-ink:#f3f6f9;--band-dim:#9aa6b4;
+  --bg:light-dark(#f5f7f8,#0b0f14);--panel:light-dark(#ffffff,#121820);--ink:light-dark(#0f172a,#e6edf3);
+  --dim:light-dark(#4b5563,#9aa6b4);--line:light-dark(#e3e7ec,#232c37);
+  --accent:#10b981;--accent-hover:#34d399;--on-accent:#04130d;
+  --accent-ink:light-dark(#047857,#6ee7b7);--accent-soft:light-dark(#e6f7f0,#0f2a21);
+  --warn:light-dark(#b45309,#fbbf24);--warn-soft:light-dark(#fff6e5,#2a1f0a);
+  --code:light-dark(#0d1117,#0b0f14);--code-ink:#e6edf3;--code-dim:#8b949e;
+  --browser:light-dark(#0369a1,#7dd3fc);--server:light-dark(#b45309,#fbbf24)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
@@ -25,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Tex
 h1,h2,h3{font-family:"Red Hat Display",ui-sans-serif,system-ui,sans-serif;line-height:1.08;margin:0}
 a{color:inherit}
 code,pre{font-family:"Red Hat Mono",ui-monospace,Menlo,monospace}
-code{font-size:.9em;overflow-wrap:anywhere;background:var(--accent-soft);color:light-dark(#9d0b43,#ff9cc3);padding:1px 5px;border-radius:5px}
+code{font-size:.9em;overflow-wrap:anywhere;background:var(--accent-soft);color:var(--accent-ink);padding:1px 5px;border-radius:5px}
 pre,.scroll{overflow-x:auto}
 
 /* Top band */
@@ -45,7 +48,7 @@ nav.top .links a:hover{color:#fff;background:#ffffff14}
 .install code::before{content:"$ ";color:var(--band-dim)}
 .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font:inherit;font-weight:600}
-.btn.main{background:var(--accent);color:#fff}.btn.main:hover{background:#c40d52}
+.btn.main{background:var(--accent);color:var(--on-accent)}.btn.main:hover{background:var(--accent-hover)}
 .btn.alt{background:#ffffff14;color:#fff;border:1px solid #ffffff30}.btn.alt:hover{background:#ffffff22}
 .copy{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font:600 13px "Red Hat Text",sans-serif;cursor:pointer}
 .copy:hover{background:#ffffff26}
@@ -58,7 +61,7 @@ nav.top .links a:hover{color:#fff;background:#ffffff14}
 .toc .wrap{display:flex;gap:4px;padding-block:8px;white-space:nowrap}
 .toc a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--dim);font-weight:500;font-size:15px}
 .toc a:hover{color:var(--ink);background:var(--line)}
-.toc a.on{color:var(--accent);background:var(--accent-soft)}
+.toc a.on{color:var(--accent-ink);background:var(--accent-soft)}
 @media(max-width:900px){.toc{position:static}}
 
 /* Content */
@@ -75,11 +78,11 @@ ul{padding-left:1.2em}li{margin:4px 0}
 .code .file{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 16px;border-bottom:1px solid #ffffff14;color:var(--code-dim);font:500 13.5px "Red Hat Mono",monospace}
 .code pre{margin:0;padding:14px 16px 16px;font-size:14px;line-height:1.6}
 .code .copy{min-height:32px}
-.c{color:var(--code-dim)}.k{color:#ff8fbd}.s{color:#9fe6b8}.t{color:#9cc3ff}
+.c{color:var(--code-dim)}.k{color:#ff7b72}.s{color:#a5d6ff}.t{color:#d2a8ff}
 
 .steps{display:grid;gap:14px;margin-top:8px}
 .step{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;grid-template-columns:auto minmax(0,2fr) minmax(0,3fr);gap:6px 16px;align-items:start}
-.step .n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font:800 15px "Red Hat Display",sans-serif}
+.step .n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--on-accent);font:800 15px "Red Hat Display",sans-serif}
 .step h3{margin:3px 0 4px;font-size:18px}
 .step p{margin:0;color:var(--dim);font-size:15px}
 .step .code{margin:0}
@@ -87,12 +90,12 @@ ul{padding-left:1.2em}li{margin:4px 0}
 .done{margin-top:18px;padding:14px 18px;border-radius:12px;background:var(--accent-soft);font-weight:500}
 
 .tree{font:14px/1.9 "Red Hat Mono",monospace;background:var(--code);color:var(--code-ink);border-radius:12px;padding:16px 18px;overflow-x:auto;white-space:pre}
-.tree .b{color:#8fb0ff}.tree .sv{color:#c9a5ff}.tree .ok{color:#7ee2a0}
+.tree .b{color:#7dd3fc}.tree .sv{color:#fbbf24}.tree .ok{color:#6ee7b7}
 
 table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 6px}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--dim);font-size:13.5px}
-td.yes{color:light-dark(#0f7a3d,#7ee2a0);font-weight:600}td.no{color:var(--accent);font-weight:600}
+td.yes{color:var(--accent-ink);font-weight:600}td.no{color:light-dark(#b42318,#ff8a80);font-weight:600}
 
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .feature{border:1px solid var(--line);border-radius:14px;padding:18px}
@@ -103,15 +106,15 @@ kbd{font:600 13px "Red Hat Mono",monospace;padding:2px 7px;border-radius:6px;bor
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 8px;counter-reset:f}
 .flow div{position:relative;padding:16px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:15px}
 .flow b{display:block;font-family:"Red Hat Display",sans-serif;font-size:16px;margin-bottom:4px}
-.flow div:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--accent);font-weight:700;z-index:1}
+.flow div:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--accent-ink);font-weight:700;z-index:1}
 
 details{border:1px solid var(--line);border-radius:12px;padding:0 18px;margin:10px 0}
 details[open]{padding-bottom:6px}
 summary{cursor:pointer;padding:14px 0;font-weight:600;list-style:none;display:flex;gap:10px;align-items:baseline}
 summary::-webkit-details-marker{display:none}
-summary::before{content:"+";color:var(--accent);font-weight:800;width:12px;flex:none}
+summary::before{content:"+";color:var(--accent-ink);font-weight:800;width:12px;flex:none}
 details[open] summary::before{content:"–"}
-.warn{border-left:3px solid var(--accent);padding:10px 14px;background:var(--accent-soft);border-radius:0 10px 10px 0;margin:14px 0}
+.warn{border-left:3px solid var(--warn);padding:10px 14px;background:var(--warn-soft);border-radius:0 10px 10px 0;margin:14px 0}
 
 footer{border-top:1px solid var(--line);padding-block:28px 40px;color:var(--dim);font-size:15px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
@@ -121,6 +124,13 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim);font-weight:600}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "zypienyjhi");
+</script>
 </head>
 <body>
 
@@ -128,7 +138,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
   <div class="wrap">
     <nav class="top">
       <a class="logo" href="#top">
-        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e0115f"/><path d="M8 11h9M8 16h13M8 21h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="23" cy="21" r="2.4" fill="#fff"/></svg>
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#10b981"/><path d="M8 11h9M8 16h13M8 21h7" stroke="#04130d" stroke-width="2.6" stroke-linecap="round"/><circle cx="23" cy="21" r="2.4" fill="#04130d"/></svg>
         curltap
       </a>
       <div class="links">

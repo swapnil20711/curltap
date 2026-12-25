@@ -14,6 +14,8 @@ browser GET  /api/orders                200  87ms
 - Off in production unless you choose who can see it.
 - No runtime dependencies.
 
+**Docs and demo:** https://swapnil20711.github.io/curltap/
+
 If curltap saves you time, please [star it on GitHub](https://github.com/swapnil20711/curltap). Found a bug or want a feature? [Open an issue](https://github.com/swapnil20711/curltap/issues).
 
 ## Setup
@@ -133,6 +135,8 @@ registerCurltap({
 | `enabled` | development only | Set it to use the panel outside development. |
 | `defaultOpen` | `false` | Start with the panel open. |
 | `redact` | `{}` | Same as above, for browser requests. |
+
+Drag the panel by its **⠿ curltap** handle to move it, and drag any edge or corner to resize it. When it's closed, drag the **curltap** button anywhere. Both remember their place per site. Double-click the bar to put the panel back in the corner.
 
 ## Use the cURL builder on its own
 

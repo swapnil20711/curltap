@@ -3,3 +3,4 @@ dist
 .next
 *.tgz
 .DS_Store
+*.tsbuildinfo

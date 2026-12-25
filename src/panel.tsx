@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { browserLogs, untappedFetch } from "./client.js";
 import { curlWarnings, toCurl } from "./curl.js";
+import { applyGesture, clampPoint, clampRect, defaultRect, DRAG_THRESHOLD, parsePoint, parseRect, type Gesture, type Point, type Rect } from "./layout.js";
 import { buildTimeline, filterTimeline } from "./timeline.js";
 import type { CapturedBody, CurltapLog, HeaderList } from "./types.js";
 
@@ -14,9 +16,18 @@ button,input{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer;padding:4px 8px;border-radius:5px}
 button:hover{background:#2c2c2f}
 button:focus-visible,input:focus-visible{outline:2px solid #6ea8fe;outline-offset:-1px}
-.fab{position:fixed;right:16px;bottom:16px;z-index:2147483000;background:#18181a;border:1px solid #3a3a3e;border-radius:999px;padding:7px 13px;box-shadow:0 4px 16px #0006}
-.panel{position:fixed;right:12px;bottom:12px;z-index:2147483000;width:min(860px,calc(100vw - 24px));height:min(480px,calc(100vh - 24px));display:flex;flex-direction:column;background:#18181a;border:1px solid #3a3a3e;border-radius:10px;box-shadow:0 12px 40px #0008;overflow:hidden}
-.bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid #303034}
+.fab{position:fixed;right:16px;bottom:16px;z-index:2147483000;touch-action:none;user-select:none;background:#18181a;border:1px solid #3a3a3e;border-radius:999px;padding:7px 13px;box-shadow:0 4px 16px #0006}
+.panel{position:fixed;z-index:2147483000;display:flex;flex-direction:column;background:#18181a;border:1px solid #3a3a3e;border-radius:10px;box-shadow:0 12px 40px #0008;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid #303034;cursor:move;touch-action:none;user-select:none}
+.handle{padding:0 6px 0 2px;color:#a0a0a6;font-weight:600;white-space:nowrap}
+.bar button,.bar input{cursor:auto}.bar button{cursor:pointer}
+.grip{position:absolute;z-index:1;touch-action:none}
+.grip.n,.grip.s{left:8px;right:8px;height:6px;cursor:ns-resize}.grip.n{top:0}.grip.s{bottom:0}
+.grip.e,.grip.w{top:8px;bottom:8px;width:6px;cursor:ew-resize}.grip.e{right:0}.grip.w{left:0}
+.grip.ne,.grip.nw,.grip.se,.grip.sw{width:12px;height:12px}
+.grip.nw{top:0;left:0;cursor:nwse-resize}.grip.se{bottom:0;right:0;cursor:nwse-resize}
+.grip.ne{top:0;right:0;cursor:nesw-resize}.grip.sw{bottom:0;left:0;cursor:nesw-resize}
+.grip.se::after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-right:2px solid #55555b;border-bottom:2px solid #55555b}
 .bar input{flex:1;min-width:90px;background:#0f0f10;border:1px solid #303034;border-radius:5px;padding:4px 8px}
 .on{background:#34343a}
 .warn{padding:6px 10px;color:#f2c261;border-bottom:1px solid #303034}
@@ -52,6 +63,107 @@ function useShadowRoot() {
     return () => host.remove();
   }, []);
   return root;
+}
+
+const RECT_KEY = "curltap:rect";
+const GRIPS: Gesture[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+/** Panel position and size: drag the bar to move, drag an edge to resize, double-click the bar to reset. Saved per site. */
+function usePanelRect() {
+  const [rect, setRect] = useState<Rect>();
+  const live = useRef<Rect | undefined>(undefined);
+  live.current = rect;
+
+  useEffect(() => {
+    let saved: Rect | undefined;
+    try { saved = parseRect(localStorage.getItem(RECT_KEY)); } catch {}
+    setRect(clampRect(saved ?? defaultRect(viewport()), viewport()));
+    const onResize = () => setRect((r) => r && clampRect(r, viewport()));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const save = (r: Rect | undefined) => {
+    try { r ? localStorage.setItem(RECT_KEY, JSON.stringify(r)) : localStorage.removeItem(RECT_KEY); } catch {}
+  };
+
+  const begin = (gesture: Gesture) => (e: ReactPointerEvent<HTMLElement>) => {
+    const start = live.current;
+    if (!start || e.button !== 0) return;
+    if (gesture === "move" && (e.target as Element).closest("button,input,a")) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const { clientX: sx, clientY: sy, pointerId } = e;
+    el.setPointerCapture(pointerId);
+    const move = (ev: PointerEvent) => setRect(applyGesture(start, gesture, ev.clientX - sx, ev.clientY - sy, viewport()));
+    const end = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      save(live.current);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  };
+
+  const reset = () => { save(undefined); setRect(defaultRect(viewport())); };
+  return { rect, begin, reset };
+}
+
+const FAB_KEY = "curltap:fab";
+
+/** The closed button can be dragged anywhere too. A press that barely moves is still a click. */
+function useFabPosition() {
+  const [pos, setPos] = useState<Point>();
+  const ref = useRef<HTMLButtonElement>(null);
+  const dragged = useRef(false);
+
+  const size = () => {
+    const r = ref.current?.getBoundingClientRect();
+    return { w: r?.width ?? 0, h: r?.height ?? 0 };
+  };
+
+  useEffect(() => {
+    try { const saved = parsePoint(localStorage.getItem(FAB_KEY)); if (saved) setPos(saved); } catch {}
+    const onResize = () => setPos((p) => p && clampPoint(p, size(), viewport()));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const { clientX: sx, clientY: sy, pointerId } = e;
+    let last: Point | undefined;
+    dragged.current = false;
+    // Capture now, or a quick drag leaves the button before the first move arrives. The click still fires.
+    e.preventDefault();
+    el.setPointerCapture(pointerId);
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!dragged.current && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      dragged.current = true;
+      last = clampPoint({ x: r.left + dx, y: r.top + dy }, { w: r.width, h: r.height }, viewport());
+      setPos(last);
+    };
+    const end = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      if (last) try { localStorage.setItem(FAB_KEY, JSON.stringify(last)); } catch {}
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  };
+
+  /** True once, right after a drag: the click that ends a drag should not open the panel. */
+  const consumeDrag = () => { const d = dragged.current; dragged.current = false; return d; };
+  const style = pos ? { left: pos.x, top: pos.y, right: "auto", bottom: "auto" } : undefined;
+  return { ref, style, onPointerDown, consumeDrag };
 }
 
 type Connection = "connecting" | "slow" | "live" | "failed";
@@ -164,12 +276,14 @@ export default function Panel({ endpoint, defaultOpen = false }: { endpoint: str
   const [source, setSource] = useState<"all" | "browser" | "server">("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
+  const { rect, begin, reset } = usePanelRect();
+  const fab = useFabPosition();
 
   const groups = useMemo(() => {
     return filterTimeline(buildTimeline(browser, server), source, query);
   }, [browser, server, source, query]);
 
-  if (!root) return null;
+  if (!root || !rect) return null;
   const selected = [...browser, ...server].find((l) => l.id === selectedId);
   const total = browser.length + server.length;
   const clear = () => {
@@ -180,10 +294,21 @@ export default function Panel({ endpoint, defaultOpen = false }: { endpoint: str
   return createPortal(
     <div className="root">
       {!open ? (
-        <button className="fab" onClick={() => setOpen(true)}>curltap · {total}</button>
+        <button
+          ref={fab.ref}
+          className="fab"
+          style={fab.style}
+          title="Click to open · drag to move"
+          onPointerDown={fab.onPointerDown}
+          onClick={() => { if (!fab.consumeDrag()) setOpen(true); }}
+        >
+          curltap · {total}
+        </button>
       ) : (
-        <div className="panel" role="region" aria-label="curltap network log">
-          <div className="bar">
+        <div className="panel" role="region" aria-label="curltap network log" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}>
+          {GRIPS.map((g) => <div key={g} className={`grip ${g}`} aria-hidden onPointerDown={begin(g)} />)}
+          <div className="bar" title="Drag to move · double-click to reset" onPointerDown={begin("move")} onDoubleClick={(e) => { if (!(e.target as Element).closest("button,input")) reset(); }}>
+            <span className="handle" aria-hidden>⠿ curltap</span>
             {(["all", "browser", "server"] as const).map((s) => (
               <button key={s} className={source === s ? "on" : ""} aria-pressed={source === s} onClick={() => setSource(s)}>
                 {s[0]!.toUpperCase() + s.slice(1)}

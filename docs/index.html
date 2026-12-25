@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>curltap docs</title>
+<meta name="claude:search" content="Documentation website for curltap, a Next.js network logger that shows browser and server requests in one panel with Copy as cURL. Covers setup in three files, what gets captured, using the movable panel, production access, options, troubleshooting and limits. A developer docs page with a deep blue header, a demo video and code blocks with copy buttons.">
+<meta name="description" content="curltap: every browser and server request your Next.js app makes, in one panel, with Copy as cURL.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --band:#0b1f4b;--band-ink:#ffffff;--band-dim:#b9c4e0;
+  --bg:light-dark(#f3f5fa,#070f26);--panel:light-dark(#ffffff,#0e1a3a);--ink:light-dark(#0b1530,#e8ecf7);
+  --dim:light-dark(#4a5577,#a3aecb);--line:light-dark(#dde2ee,#1f2d55);
+  --accent:#e0115f;--accent-soft:light-dark(#fde7ef,#3a0c22);
+  --code:#0a1433;--code-ink:#e6ebff;--code-dim:#8f9bc4;
+  --browser:light-dark(#1d4ed8,#8fb0ff);--server:light-dark(#7c2fd1,#c9a5ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",ui-sans-serif,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",ui-sans-serif,system-ui,sans-serif;line-height:1.08;margin:0}
+a{color:inherit}
+code,pre{font-family:"Red Hat Mono",ui-monospace,Menlo,monospace}
+code{font-size:.9em;overflow-wrap:anywhere;background:var(--accent-soft);color:light-dark(#9d0b43,#ff9cc3);padding:1px 5px;border-radius:5px}
+pre,.scroll{overflow-x:auto}
+
+/* Top band */
+.band{background:var(--band);color:var(--band-ink)}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,40px)}
+nav.top{display:flex;align-items:center;gap:20px;padding-block:16px}
+.logo{display:flex;align-items:center;gap:10px;font:800 21px "Red Hat Display",sans-serif;text-decoration:none;letter-spacing:-.01em}
+.logo svg{flex:none}
+nav.top .links{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+nav.top .links a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--band-dim);font-weight:500}
+nav.top .links a:hover{color:#fff;background:#ffffff14}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center;padding-block:clamp(28px,5vw,64px) clamp(40px,6vw,80px)}
+.hero h1{font-size:clamp(34px,4.6vw,52px);letter-spacing:-.025em}
+.hero p{color:var(--band-dim);font-size:18px;margin:18px 0 26px;max-width:34em}
+.install{display:flex;align-items:center;gap:10px;background:#ffffff12;border:1px solid #ffffff2a;border-radius:12px;padding:6px 6px 6px 16px;max-width:360px}
+.install code{background:none;color:#fff;padding:0;font-size:16px;flex:1}
+.install code::before{content:"$ ";color:var(--band-dim)}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font:inherit;font-weight:600}
+.btn.main{background:var(--accent);color:#fff}.btn.main:hover{background:#c40d52}
+.btn.alt{background:#ffffff14;color:#fff;border:1px solid #ffffff30}.btn.alt:hover{background:#ffffff22}
+.copy{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font:600 13px "Red Hat Text",sans-serif;cursor:pointer}
+.copy:hover{background:#ffffff26}
+.copy:focus-visible,.btn:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.video{border-radius:14px;overflow:hidden;box-shadow:0 30px 80px -20px #000a,0 0 0 1px #ffffff1f;background:#000;aspect-ratio:16/9}
+.video video{display:block;width:100%;height:100%}
+
+/* Section links */
+.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.toc .wrap{display:flex;gap:4px;padding-block:8px;white-space:nowrap}
+.toc a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--dim);font-weight:500;font-size:15px}
+.toc a:hover{color:var(--ink);background:var(--line)}
+.toc a.on{color:var(--accent);background:var(--accent-soft)}
+@media(max-width:900px){.toc{position:static}}
+
+/* Content */
+main{padding-block:clamp(28px,4vw,48px) 80px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(20px,3.4vw,40px);margin-bottom:22px}
+section h2{font-size:clamp(26px,3vw,34px);letter-spacing:-.02em;margin-bottom:10px}
+section h3{font-size:19px;margin:28px 0 8px}
+section > p:first-of-type{margin-top:0}
+p,li{max-width:70ch}
+.lede{color:var(--dim);font-size:17.5px;margin:0 0 20px}
+ul{padding-left:1.2em}li{margin:4px 0}
+
+.code{position:relative;margin:12px 0 18px;border-radius:12px;background:var(--code);color:var(--code-ink)}
+.code .file{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 16px;border-bottom:1px solid #ffffff14;color:var(--code-dim);font:500 13.5px "Red Hat Mono",monospace}
+.code pre{margin:0;padding:14px 16px 16px;font-size:14px;line-height:1.6}
+.code .copy{min-height:32px}
+.c{color:var(--code-dim)}.k{color:#ff8fbd}.s{color:#9fe6b8}.t{color:#9cc3ff}
+
+.steps{display:grid;gap:14px;margin-top:8px}
+.step{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;grid-template-columns:auto minmax(0,2fr) minmax(0,3fr);gap:6px 16px;align-items:start}
+.step .n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font:800 15px "Red Hat Display",sans-serif}
+.step h3{margin:3px 0 4px;font-size:18px}
+.step p{margin:0;color:var(--dim);font-size:15px}
+.step .code{margin:0}
+.step .code pre{font-size:13.5px}
+.done{margin-top:18px;padding:14px 18px;border-radius:12px;background:var(--accent-soft);font-weight:500}
+
+.tree{font:14px/1.9 "Red Hat Mono",monospace;background:var(--code);color:var(--code-ink);border-radius:12px;padding:16px 18px;overflow-x:auto;white-space:pre}
+.tree .b{color:#8fb0ff}.tree .sv{color:#c9a5ff}.tree .ok{color:#7ee2a0}
+
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 6px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--dim);font-size:13.5px}
+td.yes{color:light-dark(#0f7a3d,#7ee2a0);font-weight:600}td.no{color:var(--accent);font-weight:600}
+
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.feature{border:1px solid var(--line);border-radius:14px;padding:18px}
+.feature h3{margin:0 0 6px;font-size:17px}
+.feature p{margin:0;color:var(--dim);font-size:15px}
+kbd{font:600 13px "Red Hat Mono",monospace;padding:2px 7px;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 8px;counter-reset:f}
+.flow div{position:relative;padding:16px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:15px}
+.flow b{display:block;font-family:"Red Hat Display",sans-serif;font-size:16px;margin-bottom:4px}
+.flow div:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--accent);font-weight:700;z-index:1}
+
+details{border:1px solid var(--line);border-radius:12px;padding:0 18px;margin:10px 0}
+details[open]{padding-bottom:6px}
+summary{cursor:pointer;padding:14px 0;font-weight:600;list-style:none;display:flex;gap:10px;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";color:var(--accent);font-weight:800;width:12px;flex:none}
+details[open] summary::before{content:"–"}
+.warn{border-left:3px solid var(--accent);padding:10px 14px;background:var(--accent-soft);border-radius:0 10px 10px 0;margin:14px 0}
+
+footer{border-top:1px solid var(--line);padding-block:28px 40px;color:var(--dim);font-size:15px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:auto minmax(0,1fr)}.step .code{grid-column:1/-1}.flow div:not(:last-child)::after{content:"↓";right:50%;top:auto;bottom:-17px;transform:translateX(50%)}nav.top .links a.hide-s{display:none}}
+@media(max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim);font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <nav class="top">
+      <a class="logo" href="#top">
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e0115f"/><path d="M8 11h9M8 16h13M8 21h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="23" cy="21" r="2.4" fill="#fff"/></svg>
+        curltap
+      </a>
+      <div class="links">
+        <a href="#setup">Setup</a>
+        <a class="hide-s" href="#panel">Panel</a>
+        <a class="hide-s" href="#options">Options</a>
+        <a href="https://www.npmjs.com/package/curltap">npm</a>
+        <a href="https://github.com/swapnil20711/curltap">GitHub</a>
+      </div>
+    </nav>
+    <div class="hero" id="top">
+      <div>
+        <h1>Every request your Next.js app makes, in one panel.</h1>
+        <p>Browser and server calls side by side. Server calls sit under the browser request that caused them, and any of them copies as cURL, with secrets redacted.</p>
+        <div class="install"><code>npm i curltap</code><button class="copy" data-copy="npm i curltap">Copy</button></div>
+        <div class="cta">
+          <a class="btn main" href="#setup">Set it up in 3 files</a>
+          <a class="btn alt" href="https://github.com/swapnil20711/curltap">Star on GitHub</a>
+        </div>
+      </div>
+      <div class="video">
+        <video src="demo.mp4" poster="poster.jpg" autoplay muted loop playsinline controls aria-label="curltap demo: a browser call and its server calls, Copy as cURL, a failing upstream call, and moving the panel"></video>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="toc">
+  <div class="wrap scroll">
+    <a href="#why">Why</a>
+    <a href="#setup">Setup</a>
+    <a href="#ssr">SSR cURL</a>
+    <a href="#captured">What's captured</a>
+    <a href="#panel">The panel</a>
+    <a href="#production">Production</a>
+    <a href="#options">Options</a>
+    <a href="#builder">cURL builder</a>
+    <a href="#how">How it works</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#limits">Limits</a>
+  </div>
+</div>
+
+<main class="wrap">
+
+<section id="why">
+  <h2>Server calls you can finally see</h2>
+  <p class="lede">The browser's Network tab stops at your own server. Calls made by server components, route handlers and server actions never show up there. curltap shows them, linked to the click that caused them.</p>
+  <div class="tree"><span class="b">browser</span> GET  /api/orders                <span class="ok">200</span>  87ms
+  <span class="sv">server</span> GET  api.shop.com/v1/orders    <span class="ok">200</span>  30ms   ← fetch
+  <span class="sv">server</span> POST api.shop.com/v1/prices    <span class="ok">200</span>  35ms   ← axios</div>
+  <div class="grid2" style="margin-top:18px">
+    <div class="feature"><h3>fetch, axios and XHR</h3><p>Captures <code>fetch</code> and XHR in the browser, and <code>fetch</code> plus Node's <code>http</code>/<code>https</code> on the server. axios needs no setup.</p></div>
+    <div class="feature"><h3>Copy as cURL</h3><p>Every row has a shell-safe cURL command, ready to paste into a terminal or a bug report.</p></div>
+    <div class="feature"><h3>Redacted by default</h3><p>Tokens, cookies, passwords and API keys are replaced with <code>REDACTED</code> in the panel and in the cURL.</p></div>
+    <div class="feature"><h3>Off in production</h3><p>Nothing runs outside development unless you choose who can see it. No runtime dependencies.</p></div>
+  </div>
+</section>
+
+<section id="setup">
+  <h2>Set it up in 3 files</h2>
+  <p class="lede">Needs Next.js 15 or later (App Router) and Node 20 or later. Install with <code>npm install curltap</code>, then add:</p>
+  <div class="steps">
+    <div class="step">
+      <span class="n">1</span>
+      <div><h3>Start the recorder</h3>
+      <p><code>instrumentation.ts</code> in the project root, or in <code>src/</code> if you use it.</p></div>
+      <div class="code"><div class="file">instrumentation.ts<button class="copy">Copy</button></div><pre><span class="k">export async function</span> <span class="t">register</span>() {
+  <span class="k">if</span> (process.env.NEXT_RUNTIME === <span class="s">"nodejs"</span>) {
+    <span class="k">const</span> { registerCurltap } = <span class="k">await import</span>(<span class="s">"curltap/server"</span>);
+    registerCurltap();
+  }
+}</pre></div>
+    </div>
+    <div class="step">
+      <span class="n">2</span>
+      <div><h3>Add the log route</h3>
+      <p>The panel reads server calls from here, over server-sent events.</p></div>
+      <div class="code"><div class="file">app/api/curltap/route.ts<button class="copy">Copy</button></div><pre><span class="k">export</span> { GET, DELETE } <span class="k">from</span> <span class="s">"curltap/next"</span>;</pre></div>
+    </div>
+    <div class="step">
+      <span class="n">3</span>
+      <div><h3>Render the panel</h3>
+      <p>Inside <code>&lt;body&gt;</code>, after <code>{children}</code>.</p></div>
+      <div class="code"><div class="file">app/layout.tsx<button class="copy">Copy</button></div><pre><span class="k">import</span> { CurltapPanel } <span class="k">from</span> <span class="s">"curltap/react"</span>;
+
+<span class="c">// inside &lt;body&gt;, after {children}</span>
+&lt;<span class="t">CurltapPanel</span> /&gt;</pre></div>
+    </div>
+  </div>
+  <p class="done">Run <code>next dev</code> and click the <strong>curltap</strong> button at the bottom right.</p>
+</section>
+
+<section id="ssr">
+  <h2>Get the cURL for a server-side call</h2>
+  <p class="lede">The page needs no extra code. This server component fetches posts while it renders:</p>
+  <div class="code"><div class="file">app/posts/page.tsx<button class="copy">Copy</button></div><pre><span class="k">export default async function</span> <span class="t">Page</span>() {
+  <span class="k">const</span> res = <span class="k">await</span> fetch(<span class="s">"https://jsonplaceholder.typicode.com/posts?_limit=5"</span>, {
+    cache: <span class="s">"no-store"</span>,
+    headers: { accept: <span class="s">"application/json"</span> },
+  });
+  <span class="k">const</span> posts: { id: <span class="t">number</span>; title: <span class="t">string</span> }[] = <span class="k">await</span> res.json();
+  <span class="k">return</span> &lt;ul&gt;{posts.map((p) =&gt; &lt;li key={p.id}&gt;{p.title}&lt;/li&gt;)}&lt;/ul&gt;;
+}</pre></div>
+  <p>Open the page, then the panel. Under <strong>GET /posts</strong>, click the <code>server</code> row and press <strong>Copy as cURL</strong>:</p>
+  <div class="code"><div class="file">terminal<button class="copy">Copy</button></div><pre>curl <span class="s">'https://jsonplaceholder.typicode.com/posts?_limit=5'</span> \
+  -H <span class="s">'accept: application/json'</span></pre></div>
+</section>
+
+<section id="captured">
+  <h2>What gets captured</h2>
+  <table class="stack">
+    <thead><tr><th>Call made from</th><th>Captured</th><th>Shown under</th></tr></thead>
+    <tbody>
+      <tr><td>Client component (<code>fetch</code>, axios, XHR)</td><td class="yes">Yes</td><td>Its own row</td></tr>
+      <tr><td>Server component</td><td class="yes">Yes</td><td>The page, or the <code>&lt;Link&gt;</code> navigation that loaded it</td></tr>
+      <tr><td>Route handler</td><td class="yes">Yes</td><td>The browser request that called it</td></tr>
+      <tr><td>Server action</td><td class="yes">Yes</td><td>The action's <code>POST</code></td></tr>
+      <tr><td>Edge runtime</td><td class="no">No</td><td></td></tr>
+      <tr><td>Database drivers, gRPC/HTTP2, WebSocket messages</td><td class="no">No</td><td></td></tr>
+      <tr><td>Libraries using the <code>undici</code> package directly</td><td class="no">No</td><td></td></tr>
+    </tbody>
+  </table>
+  <p>Requests that reach your API from outside the browser, such as Postman or webhooks, don't get their own row. The calls your route makes while handling them do.</p>
+</section>
+
+<section id="panel">
+  <h2>Using the panel</h2>
+  <p class="lede">It lives in a shadow DOM, so its styles and yours never mix. Put it wherever it's out of your way.</p>
+  <div class="grid2">
+    <div class="feature"><h3>Move it</h3><p>Drag the <kbd>⠿ curltap</kbd> handle on the top bar. It always stays on screen.</p></div>
+    <div class="feature"><h3>Resize it</h3><p>Drag any edge or corner. The size and place are remembered per site.</p></div>
+    <div class="feature"><h3>Move the closed button</h3><p>When the panel is closed, drag the <strong>curltap · N</strong> button anywhere. A plain click still opens it.</p></div>
+    <div class="feature"><h3>Reset</h3><p>Double-click the top bar to put the panel back in the bottom-right corner.</p></div>
+    <div class="feature"><h3>Filter</h3><p>Switch between <strong>All</strong>, <strong>Browser</strong> and <strong>Server</strong>, or filter by URL, method or status. Server calls stay under their browser request.</p></div>
+    <div class="feature"><h3>Labels</h3><p><strong>cached</strong> means Next answered from its cache, so nothing was sent. <strong>prefetch</strong> marks a <code>&lt;Link&gt;</code> prefetch, not a page visit.</p></div>
+  </div>
+</section>
+
+<section id="production">
+  <h2>Show it to some users only</h2>
+  <p class="lede">Outside development, curltap stays off until you pass <code>allow</code>. Return a stable user id to allow someone, or a falsy value to deny them.</p>
+  <div class="code"><div class="file">instrumentation.ts<button class="copy">Copy</button></div><pre>registerCurltap({
+  allow: <span class="k">async</span> ({ cookies }) =&gt; {
+    <span class="k">const</span> user = <span class="k">await</span> verifySession(cookies.session); <span class="c">// your auth</span>
+    <span class="k">return</span> user?.role === <span class="s">"qa"</span> ? user.id : <span class="k">null</span>;
+  },
+});</pre></div>
+  <div class="code"><div class="file">app/layout.tsx<button class="copy">Copy</button></div><pre>&lt;<span class="t">CurltapPanel</span> enabled /&gt;</pre></div>
+  <ul>
+    <li>For everyone else the log route returns 404, nothing is recorded, and the panel code is not downloaded.</li>
+    <li>Each user sees only the server calls made while handling their own requests.</li>
+    <li><code>allow</code> runs once per incoming request that makes an outgoing call, so keep it fast. <code>next/headers</code> is not available in it; use the <code>cookies</code> and <code>headers</code> it receives.</li>
+  </ul>
+  <p class="warn"><strong>Verify a signed session.</strong> Don't trust a plain cookie or header: anyone can set those. Secrets stay redacted unless you pass <code>redact: false</code>, and that applies in production too. Response bodies can still hold personal data that redaction does not recognise.</p>
+</section>
+
+<section id="options">
+  <h2>Options</h2>
+  <h3><code>registerCurltap(options)</code></h3>
+  <table class="stack">
+    <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>allow</code></td><td>none</td><td>Who can use curltap. Required outside development.</td></tr>
+      <tr><td><code>limit</code></td><td><code>200</code></td><td>Logs kept in memory, per user when <code>allow</code> is set.</td></tr>
+      <tr><td><code>redact</code></td><td><code>{}</code></td><td><code>{ headers: [], keys: [] }</code> adds names to redact. <code>false</code> reveals secrets, in every environment.</td></tr>
+      <tr><td><code>ignore</code></td><td><code>[]</code></td><td>Strings or patterns of URLs to skip.</td></tr>
+      <tr><td><code>enabled</code></td><td><code>true</code></td><td><code>false</code> turns it off.</td></tr>
+    </tbody>
+  </table>
+  <h3><code>&lt;CurltapPanel /&gt;</code></h3>
+  <table class="stack">
+    <thead><tr><th>Prop</th><th>Default</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>endpoint</code></td><td><code>/api/curltap</code></td><td>Log route. Include your <code>basePath</code> if you have one.</td></tr>
+      <tr><td><code>enabled</code></td><td>development only</td><td>Set it to use the panel outside development.</td></tr>
+      <tr><td><code>defaultOpen</code></td><td><code>false</code></td><td>Start with the panel open.</td></tr>
+      <tr><td><code>redact</code></td><td><code>{}</code></td><td>Same as above, for browser requests.</td></tr>
+    </tbody>
+  </table>
+  <h3>What redaction hides</h3>
+  <p>Headers <code>authorization</code>, <code>proxy-authorization</code>, <code>cookie</code> and <code>set-cookie</code>, plus any query param, JSON key or form field whose name ends in a word like password, secret, token, apikey, accesskey, privatekey, signature or credential. Add your own names with <code>redact: { headers, keys }</code>.</p>
+</section>
+
+<section id="builder">
+  <h2>Use the cURL builder on its own</h2>
+  <div class="code"><div class="file">any file<button class="copy">Copy</button></div><pre><span class="k">import</span> { curlWarnings, toCurl } <span class="k">from</span> <span class="s">"curltap"</span>;
+
+<span class="k">const</span> request = {
+  method: <span class="s">"POST"</span>,
+  url: <span class="s">"https://api.example.com/orders"</span>,
+  requestHeaders: [[<span class="s">"content-type"</span>, <span class="s">"application/json"</span>]] <span class="k">as</span> [<span class="t">string</span>, <span class="t">string</span>][],
+  requestBody: { kind: <span class="s">"text"</span> <span class="k">as const</span>, text: <span class="s">'{"item":"book"}'</span> },
+};
+
+toCurl(request); <span class="c">// shell-safe command</span>
+curlWarnings(request); <span class="c">// reasons it may not replay exactly, e.g. a truncated body</span></pre></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <div class="flow">
+    <div><b>Patch once</b><code>registerCurltap()</code> wraps <code>fetch</code> and Node's <code>http</code>/<code>https</code> at startup.</div>
+    <div><b>Tag the click</b>Same-origin browser requests carry an <code>x-curltap-id</code> header.</div>
+    <div><b>Carry the id</b>Each incoming request gets an <code>AsyncLocalStorage</code> context, so every outgoing call knows its cause.</div>
+    <div><b>Stream it</b>Server logs reach the panel over server-sent events from your log route.</div>
+  </div>
+  <p>If curltap fails to record a request, your request still goes through.</p>
+</section>
+
+<section id="troubleshooting">
+  <h2>Troubleshooting</h2>
+  <details><summary>"No server logs: /api/curltap is not responding"</summary><p>Check that the route file exists, and that <code>instrumentation.ts</code> is next to your <code>app</code> folder (inside <code>src/</code> if you use it). Restart <code>next dev</code> after adding it. With <code>basePath</code>, pass <code>endpoint="/your-base/api/curltap"</code>.</p></details>
+  <details><summary>A server call is marked <code>cached</code></summary><p>Next answered it from its cache or reused another identical call, so no request was sent. Use <code>cache: "no-store"</code> to force a real request.</p></details>
+  <details><summary>A server call is missing</summary><p>Pages rendered at build time make no calls when opened. With several server instances, the call may have been made on another one. If the panel says it is still connecting, close some tabs of the site and reload.</p></details>
+  <details><summary>A browser request has no server calls under it</summary><p>If it is marked <code>prefetch</code>, it is a <code>&lt;Link&gt;</code> prefetch, which usually loads no data.</p></details>
+  <details><summary>The cURL returns 401</summary><p>Secrets are replaced with <code>REDACTED</code>. Fill them in, or turn redaction off with <code>registerCurltap({ redact: false })</code> for server requests and <code>&lt;CurltapPanel redact={false} /&gt;</code> for browser requests.</p></details>
+  <details><summary>Nothing shows in production</summary><p>You need both <code>allow</code> on the server and <code>&lt;CurltapPanel enabled /&gt;</code>.</p></details>
+</section>
+
+<section id="limits">
+  <h2>Limits</h2>
+  <ul>
+    <li>The Edge runtime is not captured.</li>
+    <li>Calls answered by Next's cache show with a <code>cached</code> label. Their cURL shows the request that would have been sent.</li>
+    <li>Logs live in memory. With several server instances, the panel only shows calls from the instance it is connected to.</li>
+    <li>Cross-origin browser requests are logged but not linked, since an extra header would trigger CORS preflights.</li>
+    <li>Browser cURLs can't include <code>HttpOnly</code> cookies or headers the browser adds itself.</li>
+    <li>Bodies are cut at 64 KB. Binary data and live streams are skipped.</li>
+    <li>In development, anyone who can reach your dev server can read the logs, including secrets if you pass <code>redact: false</code>.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>curltap · MIT licence</span>
+    <span><a href="https://github.com/swapnil20711/curltap">GitHub</a> · <a href="https://www.npmjs.com/package/curltap">npm</a> · <a href="https://github.com/swapnil20711/curltap/issues">Report an issue</a></span>
+  </div>
+</footer>
+
+<script>
+{
+  // Copy buttons: the install box names its text, code blocks copy their <pre>.
+  for (const btn of document.querySelectorAll(".copy")) {
+    btn.addEventListener("click", async () => {
+      const text = btn.dataset.copy ?? btn.closest(".code")?.querySelector("pre")?.innerText ?? "";
+      try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+      catch { btn.textContent = "Select and copy"; }
+      setTimeout(() => (btn.textContent = "Copy"), 1600);
+    });
+  }
+
+  // Highlight the section in view.
+  const row = document.querySelector(".toc .wrap");
+  const links = new Map([...document.querySelectorAll(".toc a")].map((a) => [a.getAttribute("href").slice(1), a]));
+  const spy = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) {
+      for (const a of links.values()) a.classList.remove("on");
+      const a = links.get(e.target.id);
+      if (a) { a.classList.add("on"); row.scrollTo({ left: a.offsetLeft - 16, behavior: "smooth" }); }
+    }
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  for (const id of links.keys()) { const s = document.getElementById(id); if (s) spy.observe(s); }
+}
+</script>
+</body>
+</html>

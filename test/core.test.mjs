@@ -109,3 +109,38 @@ test("search keeps a matching request's server calls, and a matching call's requ
 test("cURL warns that a cached call was never sent", () => {
   assert.match(curlWarnings(log({ cached: true })).join(" "), /cache/);
 });
+
+test("panel layout: move and resize stay on screen", async () => {
+  const { applyGesture, clampRect, defaultRect, parseRect, MIN_W, MIN_H } = await import("../dist/layout.js");
+  const vp = { width: 1200, height: 800 };
+  const start = defaultRect(vp);
+  assert.deepEqual(start, { x: 328, y: 308, w: 860, h: 480 });
+  // Dragging far past the corner pins it to the edge.
+  assert.deepEqual(applyGesture(start, "move", 5000, 5000, vp), { ...start, x: 340, y: 320 });
+  assert.deepEqual(applyGesture(start, "move", -5000, -5000, vp), { ...start, x: 0, y: 0 });
+  // Resizing from the top-left keeps the bottom-right corner still.
+  const nw = applyGesture(start, "nw", -100, -50, vp);
+  assert.equal(nw.x + nw.w, start.x + start.w);
+  assert.equal(nw.y + nw.h, start.y + start.h);
+  assert.equal(nw.w, 960);
+  // It never goes below the minimum size.
+  const tiny = applyGesture(start, "se", -5000, -5000, vp);
+  assert.deepEqual([tiny.w, tiny.h], [MIN_W, MIN_H]);
+  const tinyW = applyGesture(start, "w", 5000, 0, vp);
+  assert.equal(tinyW.w, MIN_W);
+  assert.equal(tinyW.x + tinyW.w, start.x + start.w);
+  // A smaller window pulls the panel back on screen.
+  assert.deepEqual(clampRect({ x: 900, y: 600, w: 860, h: 480 }, { width: 700, height: 500 }), { x: 0, y: 20, w: 700, h: 480 });
+  assert.equal(parseRect("{bad"), undefined);
+  assert.equal(parseRect('{"x":1,"y":2,"w":"3","h":4}'), undefined);
+});
+
+test("panel layout: the closed button stays on screen", async () => {
+  const { clampPoint, parsePoint } = await import("../dist/layout.js");
+  const vp = { width: 1000, height: 700 };
+  const size = { w: 100, h: 32 };
+  assert.deepEqual(clampPoint({ x: -50, y: 9999 }, size, vp), { x: 0, y: 668 });
+  assert.deepEqual(clampPoint({ x: 400, y: 300 }, size, vp), { x: 400, y: 300 });
+  assert.deepEqual(parsePoint('{"x":5,"y":6}'), { x: 5, y: 6 });
+  assert.equal(parsePoint('{"x":null,"y":6}'), undefined);
+});
